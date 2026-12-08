@@ -20,6 +20,8 @@ services:
       PORT: '5000'
       # 1 proxy: nginx trên host đã lấy IP thật từ Cloudflare (cloudflare-realip.conf)
       TRUST_PROXY: '1'
+    # "mongo" = MongoDB dùng chung của VPS (stack /opt/mongo, cài theo repo Mivo): địa chỉ mongo:27017
+    networks: [default, mongo]
     # Chỉ 127.0.0.1: Docker đi vòng qua ufw, thiếu tiền tố này là cổng lộ ra internet
     ports:
       - '127.0.0.1:5200:5000'
@@ -103,3 +105,8 @@ volumes:
   uploads:
   # Log hội thoại trợ lý AI (SQLite, tự xoá sau 90 ngày)
   ai-data:
+
+networks:
+  # Mạng của MongoDB dùng chung, đã tạo sẵn trên VPS (docker network create mongo). ai không vào mạng này.
+  mongo:
+    external: true

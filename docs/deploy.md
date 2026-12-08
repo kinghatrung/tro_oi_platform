@@ -10,7 +10,7 @@ Theo mẫu **B. Docker** của VPS `kun.io.vn` (giống Mivo / `chat.kun.io.vn`)
 
 - Cổng `3100`/`5100` đã thuộc Mivo — không dùng.
 - API ở subdomain riêng (1 cấp — SSL Cloudflare free chỉ phủ `*.kun.io.vn`) vì API không có tiền tố `/api` và socket nối `${NEXT_PUBLIC_API_URL}/chat`.
-- MongoDB: Atlas (đã cho phép IP VPS), database riêng `tro-oi`.
+- MongoDB: **MongoDB dùng chung của VPS** (stack `/opt/mongo`, `mongo:8.0`, cài theo `deploy/README.md` mục 6 của repo Mivo — không dùng Atlas). Container `api` vào mạng Docker ngoài `mongo` và nối `mongo:27017`; database + user riêng `tro-oi` / `trooi`. Sao lưu: `/opt/mongo/backup.sh` (cron) đã dump mọi database.
 - Ảnh upload: volume Docker `uploads` (→ `/app/apps/api/uploads`), hoặc S3/R2 nếu điền `S3_*`.
 - Trợ lý AI: env **riêng** `/opt/tro-oi/ai.env` (chỉ biến model — không nhận `.env` của API, AI không được chạm MongoDB), gọi API qua mạng nội bộ compose (`http://api:5000`), log hội thoại ở volume `ai-data`. Chưa có `ai.env` → chạy model giả (mock).
 
@@ -32,7 +32,17 @@ Web build ra `output: 'standalone'` (`next.config.ts`, trace từ gốc monorepo
 ## Cài lần đầu
 
 1. **Cloudflare → DNS**: A `room` và A `room-api` → IP VPS, **Proxied**.
-2. **VPS** — thư mục + bí mật:
+2. **VPS** — database + user riêng trên MongoDB dùng chung (mật khẩu chỉ hex → không cần mã hoá URL):
+   ```bash
+   cd /opt/mongo && . ./.env
+   APP_PW=$(openssl rand -hex 32); echo "$APP_PW"     # ghi lại cho MONGODB_URI
+   docker compose exec -T mongo mongosh -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" \
+     --authenticationDatabase admin --quiet \
+     --eval "db.getSiblingDB('tro-oi').createUser({user:'trooi', pwd:'$APP_PW', roles:[{role:'readWrite', db:'tro-oi'}]})"
+   ```
+   `MONGODB_URI=mongodb://trooi:<APP_PW>@mongo:27017/tro-oi?authSource=tro-oi`. Compass: `ssh -L 27017:127.0.0.1:27017 root@<IP-VPS>` rồi nối `mongodb://trooi:<APP_PW>@localhost:27017/tro-oi?authSource=tro-oi`.
+
+   Thư mục + bí mật:
    ```bash
    mkdir -p /opt/tro-oi && chown deploy:deploy /opt/tro-oi
    nano /opt/tro-oi/.env            # điền theo deploy/.env.example; JWT_SECRET: openssl rand -hex 32
