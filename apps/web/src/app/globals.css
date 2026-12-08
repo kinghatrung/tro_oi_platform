@@ -478,6 +478,8 @@ body::after {
   height: 40px;
   display: none;
   pointer-events: none;
+  /* Móc ở mép 100% + quầng sáng bóng cuối lòi ra ngoài → thanh cuộn ngang; clip chỉ cắt ngang, bóng vẫn treo xuống */
+  overflow-x: clip;
 }
 
 @media (min-width: 768px) {
